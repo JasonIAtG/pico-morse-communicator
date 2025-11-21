@@ -22,37 +22,37 @@
 #define CDC_ITF_TX 1       // toinen CDC-rajapinta (debug/tkjhat)
 #define RX_BUFFER_SIZE 128 // vastaanottopuskuri koko
 #define MAX_RX_LEN 64      // maksimi pituus vastaanotettavalle viestille
-#define BUFFER_SIZE 100    // imu buffer size
-#define MORSE_BUF_SIZE 128 // MORSE viestin bufferi
 
-// Tilakoneen esittely ---- lisää puuttuvat tilat tarvittaessa
-// TILAT:
-// WAITING,         eli odotustila, johon laite menee käynnistyessään
-// COLLECTING,      eli viestinkeräystila Pico W:ltä
-// MSG_RECEIVED,    eli viesti vastaanotettu tila
-// MSG_PRINT,       eli viestin tulostustila (morse-koodina)
-// MSG_PRINTED,     eli viestin tulostuksen jälkeinen tila
-// MORSE_MSG_SENT,            eli viestinlähetyksen jälkeinen tila, jolloinsoitetaan musiikki
+/**
+ * @brief Laitteen tilakone.
+ *
+ * Tämä enum määrittelee kaikki laitteen ohjelmatilat ja niiden merkityksen.
+ * Tilaa käytetään ohjelman eri FreeRTOS-tehtävissä ohjaamaan toimintaa,
+ * kuten viestien keräystä, morsekoodin tulostusta ja melodioiden soittamista.
+ */
 enum state
 {
-    WAITING = 1,
-    COLLECTING,
-    MSG_RECEIVED,
-    MSG_PRINT,
-    MSG_PRINTED,
-    MORSE_MSG_SENT
+    WAITING = 1,      /**< Odotustila: laite odottaa käyttäjän toimintaa tai viestiä. */
+    COLLECTING,       /**< Viestinkeräystila: laite vastaanottaa symboleja IMU:lta tai painikkeilta. */
+    MORSE_MSG_SENT,   /**< Viestin lähetyksen jälkeinen tila: soitetaan "Hyvät, Pahat ja Rumat" -melodia. */
+    MSG_RECEIVED,     /**< Viesti vastaanotettu: uusi viesti on valmis käsiteltäväksi. */
+    MSG_PRINT,        /**< Viestin tulostustila: morsekoodin tulostus on käynnissä. */
+    MSG_PRINTED,      /**< Viestin tulostuksen jälkeinen tila: morsekoodi on valmis, voidaan soittaa melodioita. */
+    
 };
-enum state programState = WAITING;
+enum state programState = WAITING; // aloitustila on WAITING
 
 volatile char rx_message[MAX_RX_LEN] = {0}; // globaali puskuri
 volatile bool rx_new = false;               // uusi viesti tullut vai ei, ASETETAAN TRUE KUN UUSI VIESTI
-static char rx_buffer[RX_BUFFER_SIZE];
+static char rx_buffer[RX_BUFFER_SIZE];      // globaali puskuri CDC RX:lle
 static size_t rx_index = 0;
-const uint32_t MORSE_FREQ_HZ = 600;    // käytä soveltuvaa taajuutta
+const uint32_t MORSE_FREQ_HZ = 600;    // morse piippauksen globaali taajuus
 volatile bool button2_pressed = false; // asetetaan BUTTON2 ISR:ssä
 bool morseShown = false;               // onko morse viesti näytetty
 
-// Tehtävien määrittelyt prototyyppinä
+
+// ---------Tehtävien  prototyypit------------------
+
 static void buzzer_task(void *arg);
 static void print_task(void *arg);
 static void btn_fxn(uint gpio, uint32_t eventMask);
@@ -60,8 +60,21 @@ static void usbTask(void *arg);
 void imu_task(void *pvParameters);
 void tud_cdc_rx_cb(uint8_t itf);
 
-// ALLA PÄÄOHJELMA
-// TÄMÄ OHJELMA TOTEUTTAA MORSE-KOODIN LÄHETTÄMISTÄ PICO W:LTÄ TIETOKONEELLE JA TAKAISIN
+/**
+ * @brief Ohjelman pääfunktio.
+ *
+ * Alustaa HAT-laitteiston, LEDit, näytön, summerin, painikkeet
+ * ja USB-yhteyden. Luo kaikki FreeRTOS-tehtävät:
+ * - print_task: viestin tulostaminen morse-koodilla
+ * - buzzer_task: melodioiden soittaminen eri tiloissa
+ * - imu_task: IMU-ohjaus ja morse-merkkien muodostus liikkeestä
+ * - usbTask: USB CDC -pinon käsittely
+ *
+ * Lopuksi käynnistää FreeRTOS-ajastimen (vTaskStartScheduler)
+ * ja ei koskaan palaa.
+ *
+ * @return Ei palauta (ajastin ottaa hallinnan).
+ */
 
 int main()
 {
@@ -140,7 +153,16 @@ int main()
     return 0;
 }
 
-// ---- Task running USB stack ----
+/**
+ * @brief USB-pinoa ajava FreeRTOS-tehtävä.
+ *
+ * Tehtävä kutsuu jatkuvasti tud_task()-funktiota, joka
+ * huolehtii TinyUSB CDC -rajapinnasta, lukemisesta ja kirjoituksesta.
+ * Tätä tehtävää ei viivästetä, jotta USB-liikenne toimii moitteetta.
+ *
+ * @param arg Käyttämätön parametri FreeRTOS-vaatimusten mukaisesti.
+ */
+
 static void usbTask(void *arg)
 {
     (void)arg;
@@ -162,9 +184,6 @@ static void usbTask(void *arg)
  * - Kun programState on MSG_RECEIVED tai MSG_PRINTED, soitetaan
  *   "Mission Impossible" -melodia LED- ja näyttöpalautteen kanssa.
  * - Kun programState on MORSE_MSG_SENT, soitetaan "Hyvät, Pahat ja Rumat" -melodia.
- * - Melodiaa ennen LED/ näyttötehtävät keskeytetään
- *   ja sen jälkeen programState päivitetään ja LED-/näyttötehtävät
- *   palautetaan toimintaan.
  *
  * @param arg Käyttämätön parametri, vaaditaan FreeRTOS-tehtävän prototyypin mukaan.
  */
@@ -286,8 +305,8 @@ static void buzzer_task(void *arg)
 /**
  * @brief Viestin tulostustehtävä morsekoodina.
  *
- * Tämä FreeRTOS-tehtävä tarkistaa, onko saapunut uusi viesti (rx_new)
- * ja tulostaa sen merkkikerrallaan morsekoodina:
+ * Tämä FreeRTOS-tehtävä tarkistaa, onko serial clientilta saapunut uusi viesti (rx_new)
+ * ja tulostaa sen merkki kerrallaan morsekoodina:
  * - Summeri ja LED vilkkuvat morsekoodin mukaan.
  * - Näyttö näyttää symbolin keskellä koko merkin ajan.
  * - Kun viesti on tulostettu, programState päivitetään MSG_PRINTED-tilaan.
@@ -299,7 +318,7 @@ static void print_task(void *arg)
 {
     (void)arg;
 
-    const uint32_t unit_ms = 100;         // perusyksikkö morse-ajalle, haettu netistä nämä(säädä tarpeen mukaan)
+    const uint32_t unit_ms = 100;         // perusyksikkö morse-ajalle normaali olisi 150ms
     const uint32_t dot_ms = unit_ms;      // pisteen kesto
     const uint32_t dash_ms = 3 * unit_ms; // viivan kesto
 
@@ -326,7 +345,6 @@ static void print_task(void *arg)
             // Tulosta debugiin mitä soitetaan
             if (usb_serial_connected())
             {
-                usb_serial_print("Playing received Morse on buzzer/LED:\n");
                 usb_serial_print(local);
                 usb_serial_flush();
             }
@@ -408,8 +426,23 @@ static void print_task(void *arg)
     }
 }
 
-// ---- Painikkeen keskeytyskäsittelijä ----
-// Painiketta painettaessa vaihdetaan tila WAITING -> COLLECTING
+/**
+ * @brief Painikkeiden keskeytyskäsittelijä.
+ *
+ * Käsittelee BUTTON1- ja BUTTON2-painikkeiden keskeytykset.
+ *
+ * BUTTON1:
+ * - WAITING -> COLLECTING
+ * - COLLECTING -> MORSE_MSG_SENT
+ * - Muissa tiloissa palauttaa tilan WAITING-tilaan.
+ *
+ * BUTTON2:
+ * - Asettaa lipun button2_pressed = true, jota imu_task tulkitsee
+ *   välilyönniksi morse-koodissa.
+ *
+ * @param gpio Keskeytyksen aiheuttanut GPIO-pin.
+ * @param events Keskeytystapahtuman maski (esim. GPIO_IRQ_EDGE_FALL).
+ */
 
 static void btn_fxn(uint gpio, uint32_t events)
 {
@@ -441,7 +474,23 @@ static void btn_fxn(uint gpio, uint32_t events)
     }
 }
 
-// IMU TEHTÄVÄSSÄ OLLAAN KUN COLLECTING ON OHJELMAN TILANA
+/**
+ * @brief IMU-pohjainen morse-koodin keräystehtävä.
+ *
+ * Tämä FreeRTOS-tehtävä toimii, kun programState == COLLECTING.
+ * Tehtävä:
+ * - Alustaa ICM-42670 IMU-sensorin.
+ * - Lukee kiihtyvyys- ja kulmanopeusdataa jatkuvasti.
+ * - Tunnistaa pisteen (.) ja viivan (-) käyttäjän liikkeestä:
+ *   * delta_az -> piste
+ *   * delta_ax -> viiva
+ * - Lähettää merkit USB CDC -liikenteenä välittömästi.
+ * - BUTTON2 ilmaisee välilyönnin.
+ *
+ * Kun tila ei ole COLLECTING, tehtävä nukkuu.
+ *
+ * @param pvParameters Ei käytössä (FreeRTOS-standardi).
+ */
 
 void imu_task(void *pvParameters)
 {
