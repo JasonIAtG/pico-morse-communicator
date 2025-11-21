@@ -23,6 +23,14 @@
 #define RX_BUFFER_SIZE 128 // vastaanottopuskuri koko
 #define MAX_RX_LEN 64      // maksimi pituus vastaanotettavalle viestille
 
+//Copyright    JUHANA KUKKONEN
+//Copyright    JUHANA KUKKONEN
+//Copyright    JUHANA KUKKONEN
+//Copyright    JUHANA KUKKONEN
+//Copyright    JUHANA KUKKONEN
+//Copyright    JUHANA KUKKONEN
+
+
 /**
  * @brief Laitteen tilakone.
  *
