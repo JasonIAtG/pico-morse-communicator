@@ -1,6 +1,8 @@
-## Morse Communication Device – User Manual
+# Morse Communication Device – User Manual
 
-## *........The main program code can be found in the src folder, in the src.c file.........*
+### Source code
+
+The main program code can be found in https://github.com/JasonIAtG/pico-morse-communicator/blob/main/src/main.c
 
 This section describes how to use the Morse communication device developed for the Raspberry Pi Pico using the TKJHAT SDK and FreeRTOS. The device allows users to compose Morse code messages using physical movements and exchange messages with a computer through USB CDC serial communication.
 
