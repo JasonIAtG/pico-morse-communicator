@@ -1,58 +1,164 @@
+## Morse Communication Device – User Manual
+
+This section describes how to use the Morse communication device developed for the Raspberry Pi Pico using the TKJHAT SDK and FreeRTOS. The device allows users to compose Morse code messages using physical movements and exchange messages with a computer through USB CDC serial communication.
+
+### 1. Overview
+
+The device uses the following hardware components:
+
+- **IMU sensor (ICM-42670):** Detects device movements and translates them into Morse code symbols.
+- **Buttons (BUTTON1 and BUTTON2):** Used to start and finish message composition and insert spaces between Morse symbols.
+- **LCD display:** Displays the current operating status and received Morse symbols.
+- **Buzzer:** Plays audio feedback for Morse symbols and different device events.
+- **LED:** Provides visual feedback during Morse symbol generation and notifications.
+- **USB CDC:** Provides serial communication between the Raspberry Pi Pico and a computer.
+
+The application uses FreeRTOS to manage different operations through independent tasks.
+
+### 2. Starting the Device
+
+1. Connect the Raspberry Pi Pico with the TKJHAT board to your computer using a USB cable.
+2. Power on the device.
+3. Wait for the initialization process to finish. The IMU sensor is initialized automatically.
+4. The device enters the `WAITING` state.
+
+In the `WAITING` state, the device is ready to start composing a Morse message or receive a message from the computer.
+
+Make sure that the computer-side serial communication application is running and connected to the correct USB CDC serial interface.
+
+### 3. Composing a Morse Message
+
+The user composes a Morse message by moving the device. The IMU sensor detects changes in acceleration and translates them into Morse code symbols.
+
+The supported movements are:
+
+| Movement | Morse symbol |
+|---|---|
+| Upward movement | Dot (`.`) |
+| Sideways movement | Dash (`-`) |
+| Press BUTTON2 | Space (` `) |
+
+To compose a message:
+
+1. Press **BUTTON1** once to enter the `COLLECTING` state.
+2. The LCD displays `MORSENOW` to indicate that the device is ready to collect Morse symbols.
+3. Move the device upwards to generate a dot (`.`).
+4. Move the device sideways to generate a dash (`-`).
+5. Press **BUTTON2** to insert a space between Morse symbols. This can be used to separate letters or words.
+6. Continue making movements and inserting spaces until the message is complete.
+
+Each detected symbol is immediately transmitted to the computer through USB CDC. The generated dot or dash is also briefly displayed on the LCD, indicated by the LED, and played through the buzzer.
+
+The IMU task continuously monitors the device movements while the application is in the `COLLECTING` state.
+
+### 4. Sending a Morse Message
+
+When the message is complete:
+
+1. Press **BUTTON1** again.
+2. The device exits the `COLLECTING` state and enters `MORSE_MSG_SENT`.
+3. The device sends an end-of-message marker to the computer through USB CDC.
+4. The LCD displays `MSG SENT`.
+5. The buzzer plays a short melody from *The Good, the Bad and the Ugly* as confirmation.
+6. The LED and display are cleared, and the device returns to the `WAITING` state.
+
+**Important:** The Morse symbols are transmitted to the computer immediately as they are generated. Pressing BUTTON1 for the second time indicates that the message is complete; it does not transmit the entire message as a single data packet.
+
+### 5. Receiving Messages from a Computer
+
+The device continuously listens for incoming messages from the computer through USB CDC.
+
+When a new message arrives:
+
+1. The USB CDC interface receives the incoming data.
+2. The device collects the received characters in a buffer until a newline character (`\n`) is received.
+3. Once the complete message has arrived, the device enters the `MSG_RECEIVED` state.
+4. The buzzer plays the beginning of the *Mission: Impossible* theme twice.
+5. During the melody, the LCD displays `VIESTI` and the LED is turned on.
+6. After the notification melody, the device enters the `MSG_PRINT` state.
+7. The received message is displayed one symbol at a time on the LCD screen.
+8. Dots (`.`) and dashes (`-`) are reproduced using the buzzer and LED:
+   - A dot produces a short tone.
+   - A dash produces a longer tone.
+   - Spaces create pauses between Morse symbols.
+9. After the entire message has been displayed, the device enters `MSG_PRINTED`.
+10. The buzzer plays the ending part of the *Mission: Impossible* theme. During this melody, the LCD displays `OVER` and the LED is turned on.
+11. Finally, the device returns to the `WAITING` state.
+
+The computer must send a newline character (`\n`) at the end of each message. Without this character, the device will not consider the incoming message complete.
+
+### 6. Audio and Visual Feedback
+
+The buzzer, LED and LCD display provide feedback during different operations.
+
+| Event | Buzzer | LCD display | LED |
+|---|---|---|---|
+| Message collection starts | - | `MORSENOW` | - |
+| Dot is generated | Short tone | `.` | On during tone |
+| Dash is generated | Long tone | `-` | On during tone |
+| Space is inserted | - | `SPACE` briefly | - |
+| Incoming message notification | Beginning of *Mission: Impossible* theme (twice) | `VIESTI` | On |
+| Received Morse dot or dash | Short or long tone | Current symbol | On during tone |
+| Message display finishes | Ending of *Mission: Impossible* theme | `OVER` | On |
+| Outgoing message is completed | *The Good, the Bad and the Ugly* melody | `MSG SENT` | - |
+
+### 7. Program States
+
+The application uses a state machine to control the device's operation.
+
+| State | Description |
+|---|---|
+| `WAITING` | The device waits for BUTTON1 to start message composition or for an incoming message from the computer. |
+| `COLLECTING` | The device collects Morse symbols generated from IMU movements and BUTTON2 presses. Symbols are transmitted immediately to the computer. |
+| `MORSE_MSG_SENT` | The user has finished composing the message. An end-of-message marker is transmitted and the confirmation melody is played. |
+| `MSG_RECEIVED` | A complete message has been received through USB CDC. The incoming message notification is played. |
+| `MSG_PRINT` | The received Morse message is displayed and reproduced using the LCD, buzzer and LED. |
+| `MSG_PRINTED` | The message has been displayed and the final notification melody is played. |
+
+### 8. Troubleshooting
+
+**The device does not respond to movements:**
+
+- Make sure the device has completed its initialization.
+- Press BUTTON1 to enter the `COLLECTING` state.
+- Try making clearer upward or sideways movements.
+- Check that the IMU sensor was initialized successfully.
+
+**The Morse symbols are not received by the computer:**
+
+- Check that the USB cable is properly connected.
+- Make sure the correct USB CDC serial interface is selected.
+- Verify that the computer-side serial communication application is running.
+
+**The device does not receive messages from the computer:**
+
+- Check that the USB CDC connection is active.
+- Make sure the computer application uses the correct CDC interface.
+- Verify that the message ends with a newline character (`\n`).
+
+**The buzzer or LED does not respond:**
+
+- Check that the TKJHAT board is properly connected.
+- Make sure the device has completed its initialization.
+- Verify that the buzzer and LED are functioning correctly.
+
+### 9. Summary
+
+The Morse communication device provides a way to exchange Morse code messages between a Raspberry Pi Pico and a computer.
+
+The user composes messages by moving the device and using the buttons. Morse symbols are transmitted immediately through USB CDC, and BUTTON1 is used to indicate when the message is complete.
+
+Incoming messages are received through USB CDC, displayed one symbol at a time on the LCD, and reproduced using the buzzer and LED. Musical notifications provide additional feedback when messages arrive, are displayed or are sent.
+
+The device combines the IMU sensor, buttons, LCD display, buzzer, LED, USB CDC communication and FreeRTOS multitasking into one interactive embedded system.
+
+
 # TKJHAT project
 This project includes the TKJHAT SDK and a set of use examples for the University of Oulu course [Computer Systems](https://lovelace.oulu.fi/tietokonej%C3%A4rjestelm%C3%A4t/tietokonej%C3%A4rjestelm%C3%A4t/). 
 
-## Changelogs
-
-
-### Project changelog
-* **0.84** *(11-11-2025)* Updated the README.md files including changelog and list of examples. Version 0.83 of TKJHAT. Created hat_imu_display (not in course repo)
-* **0.83** *(28-10-2025)* Added serial client examples: hello_serial_bidirectional_client and hello_serial_client. 
-* **0.82** *(22-10-2025)* TKJHat version 0.82. Added example hat_imu_ex and hat_imu_cdc_ex
-* **0.81** *(13-10-2025)* Added hat examples: hello_hat, hat_example. Solved problem in toolchain with Ninja path. Version 0.81 of the TKJHAT
-* **0.80** *(05-10-2025)* First version ready.
-
-### TKJHAT changelog
-* **0.83** *(11-11-2025)*: Restructured documentation. Including names for pins. Restructured the topics section. 
-* **0.82** *(22-10-2025)*: Solved bug that under certain circunstances did not allow to init correctly the IMU, making the I2C get stuck and without possibility of being used again. Corrected some links in documentation.
-* **0.81** *(13-10-2025)*: Refactor IMU function to start sampling with default values. Hat initialization now includes I2C.
-* **0.80** *(05-10-2025)*: First official version.
-
-### usb-serial-debug changelog
-
-* **0.80** *(05-10-2025)*:Initial working version
 
 ## Important links
 [TKJHAT library](https://unioulu-ubicomp-programming-courses.github.io/JTKJ-PicoRTOS-Project/)
-
-## List of examples
-
-The **examples folder** contains a list of test programs that you can use to learn how to use different aspects of FreeRTOS and the TKJHAT SDK. The following list contains a description of each example and the target necessary to compile and run the code between parenthesis.
-
-### Hello Pico
-
-* **hello_pico** (*hello_pico*): Another Hello World app for the Raspberry Pi Pico that does not need either FreeRTOS or the TKJHAT SDK. Just print in terminal periodically.
-* **hello_blink** (*hello_blink*): Example application to run without the need of the TKJHAT. It blinks the Raspberry Pi Pico LED. 
-
-### Hello FreeRTOS
-
-* **hello_freertos** (*hello_freertos*): Hello World application for using FreeRTOS. TKJHAT not needed
-* **hello_blink_freertos** (*hello_blink_freertos*): Same as before but the blinking happens inside a FreeRTOS task.
-
-### Hello JTKJHAT
-
-* **hello_hat** (*hello_hat*): Hello World application for the JTKHAT SDK. It tests the buzzer, device LED and the LCD screen 
-* **hat_example** (*hat_example*): Code not finished yet. Few examples to test running different sensors using different tasks. Do not use yet.
-* **hello_dual_cdc** (*hello_dual_cdc*): Example of using the usb-serial-debug to open two different serial ports via USB using TinyUSB library. One of the ports uses the helpers of the usb-serial-debug library instead of ```printf``` to send string to the terminal. 
-* **hat_imu_ex** (*hat_imu_ex*): Example on how to use the IMU sensor in a FreeRTOS task to collect acceleration and gyroscope data and printing it in the terminal. 
-* **hat_imu_display** (*hat_imu_display*): Same as before but module of acceleration data is presented in the LCD display. Two FreeRTOS tasks in use: one to collect data and other to print datat in the LCD.
-* **hat_imu_cdc_ex**(*hat_imu_cdc_ex*): Another example of collecting data using the IMU. In this case data is sent to two different terminals using the usb-serial-debug library. 
-* **hello_microphone** (*test_microphone*): Application that configures and sets up the microphone using the JTKJSDK api. Collects microphone sample. PCM samples are sent to the terminal. The script located at *tools/record_audio.sh* can be used to collect the samples and added to a .wav file that can be played. It needs to have Sox as dependency.  The file *tools/play_stream_audio.sh* plays directly the audio, storing it first in a buffer. 
-
-### Computer System Course specific examples
-
-* **compilation_errors** (*compilation_error*): This code is a broken code that is used in the lab session 2 of the course [Computer Systems](https://lovelace.oulu.fi/tietokonej%C3%A4rjestelm%C3%A4t/tietokonej%C3%A4rjestelm%C3%A4t/)
-* **hello_serial_client** (*hello_serial_client*): It uses the protocol of the [https://github.com/Gr701/serial_client|Serial-client] application, used to translate ```.``` and ```-``` to Morse code. It only sends data to the application.  
-* **hello_serial_bidirectional_client** (*hello_serial_client*): It uses the protocol of the [https://github.com/Gr701/serial_client|Serial-client] application, used to translate ```.``` and ```-``` to Morse code. It sends data to the application and is able to process received data and echo it as a comment to the Serial-client application.  
 
 
 ## Installation in Linux with VSCode extension
