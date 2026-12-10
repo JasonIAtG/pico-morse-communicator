@@ -2,6 +2,8 @@
 
 This section describes how to use the Morse communication device developed for the Raspberry Pi Pico using the TKJHAT SDK and FreeRTOS. The device allows users to compose Morse code messages using physical movements and exchange messages with a computer through USB CDC serial communication.
 
+**The main program code can be found in the src folder, in the src.c file.**
+
 ### 1. Overview
 
 The device uses the following hardware components:
