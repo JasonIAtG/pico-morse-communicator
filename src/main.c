@@ -20,7 +20,7 @@
 
 #define DEFAULT_STACK_SIZE 2048
 #define CDC_ITF_TX 1       // toinen CDC-rajapinta (debug/tkjhat)
-#define RX_BUFFER_SIZE 128 // vastaanottopuskuri koko
+#define RX_BUFFER_SIZE 128 // vastaanottopuskurin koko
 #define MAX_RX_LEN 64      // maksimi pituus vastaanotettavalle viestille
 
 //Copyright    JUHANA KUKKONEN
