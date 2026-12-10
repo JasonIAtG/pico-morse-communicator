@@ -250,7 +250,7 @@ static void buzzer_task(void *arg)
             else if (programState == MSG_PRINTED)
             {
                 write_text("OVER"); // näytetään merkki MELODIAN AJAKSI
-                // Soita "MISSION IMPOSSIBLE" melodian alku
+                // Soita "MISSION IMPOSSIBLE" melodian loppu
                 for (size_t i = 0; i < count_M_I_2; i++)
                 {
                     if (notes_M_I_2[i] == 0)
